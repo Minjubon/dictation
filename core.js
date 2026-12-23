@@ -14,6 +14,16 @@ function spell(n) {
 // 아포스트로피를 빼면 다른 단어가 되는 것들은 정확히 써야 정답
 const NEEDS_APOSTROPHE = new Set(["we're", "it's", "i'll", "we'll", "he'll", "she'll", "i'd", "we'd", "she'd", "let's", "who's"]);
 
+// 말할 때 줄어드는 표현은 풀어 쓴 것과 같은 답으로 봄
+const SAME = {
+  ok: 'okay', gonna: 'going to', wanna: 'want to', gotta: 'got to', kinda: 'kind of', sorta: 'sort of', lemme: 'let me',
+  gimme: 'give me', dunno: "don't know", cause: 'because', cuz: 'because', cos: 'because', em: 'them', til: 'until', till: 'until',
+  alright: 'all right', yep: 'yeah', yup: 'yeah', yah: 'yeah', colour: 'color', colours: 'colors', favourite: 'favorite', centre: 'center', grey: 'gray',
+  realise: 'realize', realised: 'realized', recognise: 'recognize', organise: 'organize', programme: 'program', tv: 't v',
+};
+// 군말은 써도 되고 안 써도 됨
+const FILLER = /^(u+[mh]+|uhm|e+rm?|h+m+|m+h*m*|a+h+)$/;
+
 export function tokenize(text) {
   return text.toLowerCase()
     .replace(/[\u2018\u2019\u02BC`\u00B4]/g, "'")
@@ -25,7 +35,8 @@ export function tokenize(text) {
     .split(' ')
     .map(w => w.replace(/^'+|'+$/g, ''))
     .filter(Boolean)
-    .map(w => (w === 'ok' ? 'okay' : w))
+    .filter(w => !FILLER.test(w))
+    .flatMap(w => (Object.hasOwn(SAME, w) ? SAME[w].split(' ') : w))
     .map(w => (NEEDS_APOSTROPHE.has(w) ? w : w.replace(/'/g, '')));
 }
 

@@ -25,7 +25,8 @@ root = pathlib.Path(__file__).resolve().parent.parent
 audio = root / "audio"
 audio.mkdir(exist_ok=True)
 tts = Kokoro(sys.argv[1], sys.argv[2])
-clips = []
+# 실제 사람 목소리 문장은 그대로 둠
+clips = [c for c in json.loads((root / "clips.json").read_text())["clips"] if not c.get("ai")]
 
 for s in json.loads((root / "tools/sentences.json").read_text()):
     voice, label = VOICES[int(s["id"], 16) % len(VOICES)]
@@ -39,7 +40,7 @@ for s in json.loads((root / "tools/sentences.json").read_text()):
                             "-ac", "1", "-b:a", "48k", str(out)], check=True)
     words = re.findall(r"[A-Za-z']+", s["t"])
     score = len(words) + 1.5 * sum(len(w) >= 8 for w in words)
-    clips.append({"id": s["id"], "t": s["t"], "l": 2 if score >= 13 else 1, "voice": label, "title": s["title"], "url": s["url"]})
+    clips.append({"id": s["id"], "t": s["t"], "l": 2 if score >= 13 else 1, "voice": f"AI {label}", "ai": 1, "title": s["title"], "url": s["url"]})
 
 (root / "clips.json").write_text(json.dumps({"clips": clips}, ensure_ascii=False, separators=(",", ":")).replace('},{"id"', '},\n{"id"'))
 print(len(clips), "문장, 중상급", sum(c["l"] == 2 for c in clips))
