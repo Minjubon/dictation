@@ -113,19 +113,32 @@ function store() { try { localStorage.setItem(KEY, JSON.stringify(save)); return
 let base = { videos: {}, clips: [] };
 const blocked = new Set();   // 재생할 수 없는 영상
 const review = [];           // {clip, due} 정답을 봤거나 건너뛴 문장
-let turn = 0, clip = null, state = 'typing', tries = 0, hints = 0, helped = false, timer = null, slow = false;
+const RUN = 10;              // 영상을 새로 열 때마다 광고가 붙을 수 있어, 한 영상에서 이어서 내는 문장 수
+let run = 0, turn = 0, clip = null, state = 'typing', tries = 0, hints = 0, helped = false, timer = null, slow = false;
 
 const idOf = c => `${c.v}:${c.s}`;
 const pool = () => base.clips.concat(...Object.values(save.mine).map(m => m.clips)).filter(c => !blocked.has(c.v));
 
 function pick() {
+  const c = choose();
+  run = c && clip && c.v === clip.v ? run + 1 : 1;
+  return c;
+}
+function choose() {
   turn++;
   const lv = +save.level, fits = c => !blocked.has(c.v) && (!lv || c.l === lv);
-  const r = review.findIndex(x => x.due <= turn && fits(x.clip));
+  const stay = clip && run < RUN && fits(clip);
+  const here = c => stay && c.v === clip.v;
+  let r = review.findIndex(x => x.due <= turn && here(x.clip));
   if (r >= 0) return review.splice(r, 1)[0].clip;
   const all = pool().filter(fits);
   const waiting = new Set(review.map(x => idOf(x.clip)));
   let fresh = all.filter(c => !save.done.includes(idOf(c)) && !waiting.has(idOf(c)));
+  const same = fresh.filter(here);
+  if (same.length) return same[Math.floor(Math.random() * same.length)];
+  r = review.findIndex(x => x.due <= turn && fits(x.clip) && x.clip.v !== clip?.v);
+  if (r < 0 && !fresh.length) r = review.findIndex(x => fits(x.clip));
+  if (r >= 0) return review.splice(r, 1)[0].clip;
   if (!fresh.length && all.length) {   // 한 바퀴 다 돌았으면 처음부터
     const ids = new Set(all.map(idOf));
     save.done = save.done.filter(d => !ids.has(d));
