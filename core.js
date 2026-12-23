@@ -90,7 +90,9 @@ export function toClips(video, cues, { strict = false } = {}) {
   const list = cues.map((c, i) => {
     const next = cues[i + 1];
     const end = next ? Math.min(c.start + (c.dur || 6), next.start) : c.start + (c.dur || 4);
-    return { start: c.start, end, text: clean(c.text) };
+    // 말 일부가 지워졌을 수 있는 줄 (화자 이름, 문장 중간의 괄호)
+    const cut = /^\s*[A-Z][A-Za-z.]*(?: [A-Z][A-Za-z.]*){0,2}:\s/.test(c.text) || /\w[^.?!]*\([^)]*\)\s*[a-z]/.test(c.text);
+    return { start: c.start, end, text: clean(c.text), cut };
   }).filter(c => c.text && c.end > c.start);
   if (!list.length) return [];
 
@@ -114,7 +116,7 @@ export function toClips(video, cues, { strict = false } = {}) {
 
   let text = '', start = null, startAligned = false, broken = false, prevEnd = null;
   for (const c of list) {
-    if (text && c.start - prevEnd > 2) broken = true;
+    if ((text && c.start - prevEnd > 2) || (strict && c.cut)) broken = true;
     prevEnd = c.end;
     const at = k => c.start + (c.end - c.start) * (k / c.text.length);
     const re = /[.?!]+["')]*(?=\s|$)/g;
