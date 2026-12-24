@@ -21,6 +21,19 @@ main{max-width:680px;margin:0 auto;padding:calc(16px + env(safe-area-inset-top))
 header{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;justify-content:space-between;margin-bottom:12px}
 h1{font-size:1.15rem;margin:0}
 h2{font-size:1.05rem;margin:0 0 8px}
+nav{display:flex;gap:8px;margin-bottom:16px;border-bottom:1px solid var(--line)}
+nav button{border:0;border-bottom:3px solid transparent;border-radius:0;background:none;color:var(--mute);font-weight:600}
+nav button[aria-current]{color:var(--ink);border-color:var(--main)}
+#wq{font-size:1.7rem;font-weight:700;line-height:1.35;margin:4px 0 12px;overflow-wrap:anywhere}
+#wpat{font-size:1.2rem;color:var(--mute);margin:0 0 12px}
+#wchoices{display:grid;gap:8px}
+#wchoices button{text-align:left;min-height:52px}
+#wtyped{font-size:1.2rem}
+#wres{min-height:2em;font-size:1.15rem;margin:4px 0}
+#wmsg{font-weight:600;margin:4px 0}
+#wmsg.ok,#wres .ok{color:var(--ok)}#wmsg.bad,#wres .extra,#wres .gap{color:var(--bad)}
+#wres .extra{text-decoration:line-through}
+#wres .gap{display:inline-block;min-width:.7em;border-bottom:2px solid var(--bad);margin:0 1px}
 #credit{margin-top:32px}
 #stats{color:var(--mute);font-size:.9rem;font-variant-numeric:tabular-nums}
 [hidden]{display:none!important}
@@ -46,10 +59,16 @@ textarea,input{width:100%;font:inherit;color:var(--ink);background:var(--card);b
 <body>
 <main>
 <header>
-  <h1>한 문장 받아쓰기</h1>
+  <h1>영어 연습</h1>
   <span id="stats"></span>
 </header>
 
+<nav aria-label="연습 종류">
+  <button id="tabS" aria-current="page">받아쓰기</button>
+  <button id="tabW">단어</button>
+</nav>
+
+<div id="sentences">
 <section id="intro">
   <p>영어 한 문장이 나옵니다. 듣고 그대로 받아쓰세요. 맞으면 다음 문장으로 넘어가고, 틀리면 틀린 자리만 알려 드립니다.</p>
   <p class="small">대소문자, 문장부호, um·uh 같은 군말은 채점하지 않습니다. gonna는 going to로 써도 됩니다.</p>
@@ -87,14 +106,42 @@ textarea,input{width:100%;font:inherit;color:var(--ink);background:var(--card);b
   <div class="row"><button id="badCopy">목록 복사</button><button id="badUndo">모두 되돌리기</button></div>
 </section>
 
+</div>
+
+<section id="words" hidden>
+  <div class="row">
+    <select id="wmode" aria-label="문제 방향">
+      <option value="mix">영·한 섞어서</option><option value="ek">영 → 한</option><option value="ke">한 → 영</option>
+    </select>
+  </div>
+  <div id="wbody" hidden>
+    <p class="small" id="wkind"></p>
+    <p id="wq"></p>
+    <p id="wpat" lang="en"></p>
+    <div id="wchoices"></div>
+    <form id="wform">
+      <input id="wtyped" lang="en" aria-label="영어 단어" placeholder="영어로 입력" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false">
+      <div class="row"><button class="main">확인</button></div>
+    </form>
+    <div class="row">
+      <button id="whear">발음 듣기</button>
+      <button id="whint">힌트</button>
+      <button id="wreveal">모르겠어요</button>
+      <button class="main" id="wnext" hidden>다음 단어</button>
+    </div>
+  </div>
+  <div aria-live="polite"><p id="wmsg"></p><p id="wres" lang="en"></p></div>
+</section>
+
 <div class="small" id="credit">
   <p>실제 사람 목소리: <a href="https://hackerpublicradio.org" target="_blank" rel="noopener">Hacker Public Radio</a> 팟캐스트(<a href="https://creativecommons.org/licenses/by-sa/4.0/deed.ko" target="_blank" rel="noopener">CC BY-SA 4.0</a>), <a href="https://groups.inf.ed.ac.uk/ami/corpus/" target="_blank" rel="noopener">AMI Meeting Corpus</a> 회의 녹음(<a href="https://creativecommons.org/licenses/by/4.0/deed.ko" target="_blank" rel="noopener">CC BY 4.0</a>). 한 문장씩 잘라 음량을 맞췄습니다.</p>
-  <p>AI 목소리: <a href="https://chainofthought.show" target="_blank" rel="noopener">Chain of Thought</a> 팟캐스트 대본(CC BY 4.0)을 AI 음성으로 읽은 것이며, 실제 출연자의 목소리가 아닙니다.</p>
+  <p>단어 발음과 AI 목소리는 합성 음성입니다. AI 목소리 문장: <a href="https://chainofthought.show" target="_blank" rel="noopener">Chain of Thought</a> 팟캐스트 대본(CC BY 4.0)을 읽은 것이며, 실제 출연자의 목소리가 아닙니다.</p>
 </div>
 </main>
 
 <script type="module">
 import { grade } from './core.js';
+import { setup } from './words.js';
 
 const $ = id => document.getElementById(id);
 const KEY = 'dictation.v1';
@@ -135,22 +182,23 @@ function pick() {
 const audio = new Audio();   // 아이폰은 한 번 눌러 재생한 요소만 자동 재생을 허용하므로 계속 같은 것을 씀
 audio.preload = 'auto';
 function play() {
-  if (!clip) return;
-  const src = `audio/${clip.id}.mp3`;
+  if (clip) sound(`audio/${clip.id}.mp3`, say, slow ? 0.75 : 1);
+}
+function sound(src, say, rate = 1) {
   if (audio.getAttribute('src') !== src || audio.error) audio.src = src;
   else audio.currentTime = 0;
-  audio.defaultPlaybackRate = audio.playbackRate = slow ? 0.75 : 1;
+  audio.defaultPlaybackRate = audio.playbackRate = rate;
   audio.play().catch(e => {
-    if (e.name === 'NotAllowedError') say('다시 듣기를 눌러 주세요.');
-    else if (e.name !== 'AbortError') say('소리를 불러오지 못했습니다. 인터넷 연결을 확인하고 다시 듣기를 눌러 주세요.', 'bad');
+    if (e.name === 'NotAllowedError') say('듣기 버튼을 눌러 주세요.');
+    else if (e.name !== 'AbortError') say('소리를 불러오지 못했습니다. 인터넷 연결을 확인하고 듣기 버튼을 눌러 주세요.', 'bad');
   });
 }
 
 /* ---------- 문제 ---------- */
 function say(text, kind = '') { $('msg').textContent = text; $('msg').className = kind; }
 function stats() {
-  if (save.day !== today()) { save.day = today(); save.count = 0; }
-  $('stats').textContent = `오늘 ${save.count}문장`;
+  if (save.day !== today()) { save.day = today(); save.count = save.wcount = 0; }
+  $('stats').textContent = `오늘 ${save.count}문장 · ${save.wcount || 0}단어`;
 }
 function next() {
   clearTimeout(timer);
@@ -221,7 +269,7 @@ function check() {
 
 $('form').onsubmit = e => { e.preventDefault(); check(); };
 $('typed').onkeydown = e => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); if (!e.repeat) check(); } };
-document.addEventListener('keydown', e => { if (e.ctrlKey && e.code === 'Space' && clip) { e.preventDefault(); clearTimeout(timer); play(); } });
+document.addEventListener('keydown', e => { if (e.ctrlKey && e.code === 'Space') { e.preventDefault(); if (!$('words').hidden) return $('whear').hidden || $('whear').click(); clearTimeout(timer); play(); } });
 $('replay').onclick = () => { clearTimeout(timer); play(); };   // 맞힌 뒤 다시 들으면 자동으로 넘어가지 않음
 $('slow').onclick = () => { slow = !slow; $('slow').setAttribute('aria-pressed', slow); $('slow').className = slow ? 'main' : ''; clearTimeout(timer); play(); };
 $('hint').onclick = () => {
@@ -259,6 +307,19 @@ function refreshIntro() {
   $('start').disabled = !n;
   $('introMsg').textContent = n ? `문장 ${n}개가 준비되어 있습니다.` : '문장을 불러오지 못했습니다. 인터넷 연결을 확인하고 새로고침하세요.';
 }
+
+/* ---------- 단어 탭 ---------- */
+stats.word = () => { stats(); save.wcount = (save.wcount || 0) + 1; stats(); };
+const words = setup({ save, store, stats, sound });
+function tab(w) {
+  if ($('words').hidden === !w) return;
+  clearTimeout(timer); audio.pause();
+  $('words').hidden = !w; $('sentences').hidden = w;
+  $(w ? 'tabW' : 'tabS').setAttribute('aria-current', 'page'); $(w ? 'tabS' : 'tabW').removeAttribute('aria-current');
+  if (w) words.enter(); else words.leave();
+}
+$('tabS').onclick = () => tab(false);
+$('tabW').onclick = () => tab(true);
 
 stats(); drawBad();
 try { const r = await fetch('clips.json', { cache: 'no-cache' }); if (r.ok) clips = (await r.json()).clips; } catch {}
